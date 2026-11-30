@@ -155,10 +155,12 @@ jobs:
 
   build-release:
     name: Assemble signed release APK
-    # Manual only, and only when the signing secrets exist: a release needs
-    # the keystore, and it should never be produced by accident on every
-    # push — nor fail the build when the secrets are not set up yet.
-    if: github.event_name == 'workflow_dispatch' && secrets.KEYSTORE_B64 != '' && secrets.KEYSTORE_PASS != '' && secrets.KEY_ALIAS != '' && secrets.KEY_PASS != ''
+    # Manual only: a release needs the keystore, and it should never be
+    # produced by accident on every push. (The `secrets` context is not
+    # allowed in a job-level `if:` — GitHub rejects the whole workflow —
+    # so the secret check lives in the "Check release secrets" step below,
+    # like Sirrna's build-native.yml.)
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
