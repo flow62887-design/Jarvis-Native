@@ -437,8 +437,9 @@ class OfflineSession(
                 return
             }
             if (alias.replacement != null) {
-                logCommand(utterance, "alias", alias.replacement, "استبدال بعبارة متعلمة")
-                utterance = alias.replacement
+                val replacement = alias.replacement
+                logCommand(utterance, "alias", replacement, "استبدال بعبارة متعلمة")
+                utterance = replacement
             }
         }
         val match = CommandRouter.match(utterance)
@@ -457,17 +458,20 @@ class OfflineSession(
         if ("open_app" == match.tool && !match.args.has("package_name")) {
             val appName = match.args.optString("app_name")
             val resolution = AppResolver.resolve(appName, installedApps(), aliasStore.all())
-            if (resolution.ambiguous && resolution.app != null) {
-                val sb = StringBuilder(resolution.app.label)
+            // `Resolution.app` is a var, so it cannot be smart-cast after a
+            // null check — copy it to a local val once and use that.
+            val app = resolution.app
+            if (resolution.ambiguous && app != null) {
+                val sb = StringBuilder(app.label)
                 for (alt in resolution.alternatives) sb.append(" ولا ").append(alt.label)
                 logCommand(utterance, "open_app", appName, "مبهَم: $sb")
                 speakDirect("مش متأكد قصدك أنهي: $sb؟ قول: افتح والاسم.")
                 return
             }
-            if (resolution.app != null) {
+            if (app != null) {
                 try {
-                    match.args.put("package_name", resolution.app.pkg)
-                    match.args.put("app_name", resolution.app.label)
+                    match.args.put("package_name", app.pkg)
+                    match.args.put("app_name", app.label)
                 } catch (e: Exception) {
                     JarvisLog.w(TAG, "could not attach resolved app to open_app args", e)
                 }

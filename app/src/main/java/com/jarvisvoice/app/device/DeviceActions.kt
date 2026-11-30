@@ -365,7 +365,8 @@ class DeviceActions(private val context: Context) {
      * Android 10+ forbids apps from toggling wifi directly
      * (`WifiManager.setWifiEnabled` is a no-op for non-system apps), so
      * opening the real Settings Panel is the correct behaviour: the user
-     * flips the switch there with one tap. The same applies to bluetooth.
+     * flips the switch there with one tap. Bluetooth has no Settings
+     * Panel, so it opens the bluetooth settings page instead.
      * Brightness opens the display settings page. Replies are honest: they
      * say the panel was opened, never that the setting was changed.
      */
@@ -378,8 +379,10 @@ class DeviceActions(private val context: Context) {
                 "فتحت لوحة الواي فاي — شغّلها أو اطفيها من هناك"
             )
             "bluetooth" -> Triple(
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Intent(Settings.Panel.ACTION_BLUETOOTH)
-                else Intent(Settings.ACTION_BLUETOOTH_SETTINGS),
+                // No Settings Panel exists for bluetooth (Panel only has
+                // WIFI / NFC / VOLUME / INTERNET_CONNECTIVITY), so open the
+                // bluetooth settings page directly.
+                Intent(Settings.ACTION_BLUETOOTH_SETTINGS),
                 "لوحة البلوتوث",
                 "فتحت لوحة البلوتوث — شغّلها أو اطفيها من هناك"
             )

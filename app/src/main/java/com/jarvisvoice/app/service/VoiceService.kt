@@ -187,7 +187,7 @@ class VoiceService : Service() {
      * broadcast; it only runs while the loop is enabled, and each pass is
      * just a prefs read + a pure decision (no work is done here).
      */
-    private val guardRunnable = Runnable {
+    private val guardRunnable: Runnable = Runnable {
         if (wakeEnabled) {
             evaluateGuard()
             mainHandler.postDelayed(guardRunnable, GUARD_TICK_MS)

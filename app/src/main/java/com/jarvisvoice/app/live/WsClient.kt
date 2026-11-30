@@ -168,7 +168,7 @@ class WsClient {
         }
 
         listener.onStage("بيدوّر على السيرفر...")
-        val ip: String
+        var ip: String
         try {
             ip = InetAddress.getByName(host).hostAddress ?: throw UnknownHostException(host)
         } catch (e: UnknownHostException) {

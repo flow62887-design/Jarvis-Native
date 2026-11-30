@@ -286,7 +286,10 @@ class OfflineStt {
                                                     tool = tool,
                                                     turnId = "offline:${line.id}",
                                                 )
-                                                if (dec.message != null) status(listener, dec.message)
+                                                // `Decision.message` is a var, so it cannot be
+                                                // smart-cast after a null check — copy it first.
+                                                val decMessage = dec.message
+                                                if (decMessage != null) status(listener, decMessage)
                                                 routeIt = dec.route
                                             }
                                             if (routeIt) {

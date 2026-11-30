@@ -384,7 +384,7 @@ class LiveSession(
                 val startedAt = System.currentTimeMillis()
                 while (!latch.await(1, TimeUnit.SECONDS)) {
                     if (!gotSetup && System.currentTimeMillis() - startedAt > SETUP_TIMEOUT_MS) {
-                        if (client.frameCount > 0) {
+                        if (client.getFrameCount() > 0) {
                             gotSetup = true
                             workingCombo = currentCombo
                             callback.onStatus("سامعك، اتكلم")
@@ -394,9 +394,9 @@ class LiveSession(
                             lastReason = "timeout: السيرفر مردش خلال 15 ثانية (" +
                                 (if (framesReceived == 0) "ولا رد وصل خالص"
                                 else "وصل $framesReceived رد مش تأكيد") +
-                                "، فريمات خام: ${client.frameCount}" +
-                                (if (client.frameCount > 0) "، آخرها: ${client.lastFrameDesc}" else "") +
-                                "، الشهادة: ${client.certIssuer}" +
+                                "، فريمات خام: ${client.getFrameCount()}" +
+                                (if (client.getFrameCount() > 0) "، آخرها: ${client.getLastFrameDesc()}" else "") +
+                                "، الشهادة: ${client.getCertIssuer()}" +
                                 (if (client.isDohUsed()) "، DNS احتياطي" else "") +
                                 "، ${STRATEGY_NAMES[strategy]})"
                             client.close()
@@ -966,7 +966,7 @@ class LiveSession(
         try {
             if (AcousticEchoCanceler.isAvailable()) {
                 aec = AcousticEchoCanceler.create(recorder!!.audioSessionId)
-                aec?.isEnabled = true
+                aec?.setEnabled(true)
             }
         } catch (e: Exception) {
             JarvisLog.w(TAG, "AcousticEchoCanceler setup failed", e)
@@ -974,7 +974,7 @@ class LiveSession(
         try {
             if (NoiseSuppressor.isAvailable()) {
                 ns = NoiseSuppressor.create(recorder!!.audioSessionId)
-                ns?.isEnabled = true
+                ns?.setEnabled(true)
             }
         } catch (e: Exception) {
             JarvisLog.w(TAG, "NoiseSuppressor setup failed", e)

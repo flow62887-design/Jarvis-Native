@@ -411,7 +411,10 @@ class JarvisTts(context: Context) {
     /** Recursively lists files under an asset dir, as paths relative to it. */
     private fun listAssetsRecursive(dir: String): List<String> {
         val out = ArrayList<String>()
-        val names: Array<String>? = try {
+        // The Elvis narrows the try-expression to non-null, but a `val`
+        // declared as `Array<String>?` is NOT smart-cast at later use
+        // sites — declare it non-null so the for-loop below compiles.
+        val names: Array<String> = try {
             ctx.assets.list(dir)
         } catch (e: IOException) {
             JarvisLog.w(TAG, "could not list $dir assets", e)

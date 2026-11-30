@@ -29,7 +29,7 @@ internal object ArabicText {
                         else -> sb.append(c)
                     }
                 } else {
-                    sb.append((c - '\u0660' + '0'))
+                    sb.append('0' + (c - '\u0660'))
                 }
             }
         }
