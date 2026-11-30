@@ -436,8 +436,8 @@ class OfflineSession(
                 speakDirect(outcome)
                 return
             }
-            if (alias.replacement != null) {
-                val replacement = alias.replacement
+            val replacement = alias.replacement
+            if (replacement != null) {
                 logCommand(utterance, "alias", replacement, "استبدال بعبارة متعلمة")
                 utterance = replacement
             }
