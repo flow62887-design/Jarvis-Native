@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Base theme for the app shell, referenced by AndroidManifest.xml
+         (application + MainActivity). All UI theming is done in Compose
+         (ui/theme/Theme.kt, dark glass); this XML theme only supplies the
+         launch window and the NoActionBar shell. Parent is the framework
+         Material theme on purpose: the app has no appcompat/material
+         library dependency, so Theme.AppCompat / Theme.MaterialComponents
+         would not resolve. -->
+    <style name="Theme.JarvisVoice" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#050506</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">#050506</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+</resources>
