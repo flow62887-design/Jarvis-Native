@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Legacy full-backup rules (pre-Android 12).
+  The encrypted preferences file (jarvis_secure_prefs.xml) holds the user's
+  Gemini API key — it must NEVER be included in any backup.
+-->
+<full-backup-content>
+    <exclude domain="sharedpref" path="jarvis_secure_prefs.xml" />
+    <exclude domain="file" path="speaker-enroll-v2.bin" />
+</full-backup-content>

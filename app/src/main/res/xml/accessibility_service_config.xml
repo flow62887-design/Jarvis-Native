@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  JarvisVoice 5.0 — accessibility service config.
+
+  NOTE: the file in this tree used to be a COMPILED (binary) XML left over
+  from decompiling the 4.21.7 APK — aapt cannot build a binary XML from
+  res/xml, so it was rewritten as source XML. The original attribute VALUES
+  could not be recovered from the binary (only the attribute names
+  survived), so these are conservative equivalents for what the service
+  actually does: it never reacts to events (onAccessibilityEvent is empty),
+  it only reads the window content on demand (readScreen / tapOn /
+  typeText), so it needs window-state/content-change events and
+  canRetrieveWindowContent=true, and nothing else.
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/accessibility_service_description"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewClicked"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:notificationTimeout="100"
+    android:accessibilityFlags="flagDefault"
+    android:canRetrieveWindowContent="true" />

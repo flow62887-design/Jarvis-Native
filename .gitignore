@@ -1,0 +1,14 @@
+# Jarvis native binaries and model files (large, from the 4.21.7 APK)
+*.so
+*.onnx
+*.ort
+*.bin
+# Local Gradle / IDE files
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+# Keystore — NEVER commit one. Release signing uses GitHub secrets only.
+*.jks
+*.keystore

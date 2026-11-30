@@ -1,0 +1,236 @@
+# Build Jarvis — debug + release APKs (Kotlin/Compose, version 5.0.0)
+#
+# REPO LAYOUT (مهم):
+# جذر هذا المستودع هو محتويات مجلد `jarvis-native/` نفسه (أي أن `app/` و
+# `.github/` و `build.gradle.kts` في جذر الريبو مباشرة)، لأن GitHub Actions
+# لا يقرأ الـ workflows إلا من `.github/workflows/` في الجذر.
+#
+# ما يبنيه:
+# - unit-tests: كل اختبارات JUnit (177 اختباراً) — لا تبني APK.
+# - build-debug: APK debug غير موقّع على كل push/PR.
+# - build-release: APK موقّع يدوياً فقط (workflow_dispatch) ومن الـ secrets
+#   (KEYSTORE_B64 / KEYSTORE_PASS / KEY_ALIAS / KEY_PASS) — ولو الـ secrets
+#   مش موجودة الـ job يتخطى من غير ما يفشّل البناء (انظر الـ if أدناه).
+#   التوقيع في app/build.gradle.kts يقرأ متغيرات بيئة (KEYSTORE_PATH /
+#   KEYSTORE_PASS / KEY_ALIAS / KEY_PASS)، لا ملف keystore.properties.
+#
+# ما لا يحتاجه هذا البناء:
+# - google-services.json / Firebase / FCM: جارفيس لا يستخدمها إطلاقاً.
+# - مفتاح Gemini API: يدخله المستخدم داخل التطبيق (الإعدادات) ويُخزَّن
+#   مشفراً — لا يُكتب في الكود ولا في الـ secrets ولا في الشات أبداً.
+
+name: Build Jarvis
+
+on:
+  push:
+    paths:
+      - "app/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle.properties"
+      - "gradle/**"
+      - ".github/workflows/build.yml"
+  pull_request:
+    paths:
+      - "app/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle.properties"
+      - "gradle/**"
+      - ".github/workflows/build.yml"
+  workflow_dispatch:
+
+jobs:
+  unit-tests:
+    name: Unit tests (JUnit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # Unit tests also compile the app (compileSdk 35), so they need the
+      # same SDK pieces as the assemble job — see the note on the step
+      # below about why sdkmanager is called by its full path.
+      - name: Set up Android SDK
+        run: |
+          SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            echo "sdkmanager not found — installing command-line tools"
+            mkdir -p "$SDK_DIR/cmdline-tools"
+            curl -sS -o /tmp/cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-12266719_latest.zip
+            unzip -q -o /tmp/cmdtools.zip -d "$SDK_DIR/cmdline-tools"
+            rm -rf "$SDK_DIR/cmdline-tools/latest"
+            mv "$SDK_DIR/cmdline-tools/cmdline-tools" "$SDK_DIR/cmdline-tools/latest"
+          fi
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "$SDK_DIR/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      # The gradlew scripts were not generated in the authoring environment
+      # (no Java there). Generate the wrapper once from the installed
+      # Gradle, then use it for the build.
+      - name: Generate Gradle wrapper (8.11.1)
+        run: gradle wrapper --gradle-version 8.11.1
+
+      - name: Run unit tests (debug)
+        run: ./gradlew :app:testDebugUnitTest --stacktrace
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-reports
+          path: |
+            app/build/reports/tests/
+            app/build/test-results/
+
+  build-debug:
+    name: Assemble debug APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # ubuntu-latest ships an Android SDK, but android-actions/setup-android
+      # fails on current images: it runs `sdkmanager tools`, and the legacy
+      # `tools` package no longer exists in the SDK repository. The SDK's
+      # bin directory is also not on PATH in a plain run step, so call
+      # sdkmanager by its full path (installing command-line tools first
+      # if the preinstalled copy is ever missing). compileSdk 35 needs
+      # platform-35 + build-tools 35.0.0; sdkmanager skips packages
+      # already installed.
+      - name: Set up Android SDK
+        run: |
+          SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            echo "sdkmanager not found — installing command-line tools"
+            mkdir -p "$SDK_DIR/cmdline-tools"
+            curl -sS -o /tmp/cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-12266719_latest.zip
+            unzip -q -o /tmp/cmdtools.zip -d "$SDK_DIR/cmdline-tools"
+            rm -rf "$SDK_DIR/cmdline-tools/latest"
+            mv "$SDK_DIR/cmdline-tools/cmdline-tools" "$SDK_DIR/cmdline-tools/latest"
+          fi
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "$SDK_DIR/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Generate Gradle wrapper (8.11.1)
+        run: gradle wrapper --gradle-version 8.11.1
+
+      - name: Assemble debug APK
+        run: ./gradlew :app:assembleDebug --stacktrace
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-debug
+          path: app/build/outputs/apk/debug/*.apk
+
+  build-release:
+    name: Assemble signed release APK
+    # Manual only, and only when the signing secrets exist: a release needs
+    # the keystore, and it should never be produced by accident on every
+    # push — nor fail the build when the secrets are not set up yet.
+    if: github.event_name == 'workflow_dispatch' && secrets.KEYSTORE_B64 != '' && secrets.KEYSTORE_PASS != '' && secrets.KEY_ALIAS != '' && secrets.KEY_PASS != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check release secrets are present
+        run: |
+          for s in KEYSTORE_B64 KEYSTORE_PASS KEY_ALIAS KEY_PASS; do
+            if [ -z "${!s}" ]; then
+              echo "::error::Missing secret: $s — add it under Settings > Secrets and variables > Actions (see BUILD-GUIDE.md)."
+              exit 1
+            fi
+          done
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.KEY_PASS }}
+
+      - name: Set up JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # See the note on the SDK step in build-debug: sdkmanager is called
+      # by its full path because android-actions/setup-android fails on
+      # current runner images.
+      - name: Set up Android SDK
+        run: |
+          SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            echo "sdkmanager not found — installing command-line tools"
+            mkdir -p "$SDK_DIR/cmdline-tools"
+            curl -sS -o /tmp/cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-12266719_latest.zip
+            unzip -q -o /tmp/cmdtools.zip -d "$SDK_DIR/cmdline-tools"
+            rm -rf "$SDK_DIR/cmdline-tools/latest"
+            mv "$SDK_DIR/cmdline-tools/cmdline-tools" "$SDK_DIR/cmdline-tools/latest"
+          fi
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "$SDK_DIR/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Generate Gradle wrapper (8.11.1)
+        run: gradle wrapper --gradle-version 8.11.1
+
+      # The keystore lives only in this runner (never committed: *.jks
+      # is in .gitignore). app/build.gradle.kts reads the signing values
+      # from environment variables — KEYSTORE_PATH must be absolute,
+      # because file() in a module script resolves relative to the module.
+      - name: Restore keystore from secrets
+        run: echo "$KEYSTORE_B64" | base64 -d > keystore.jks
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+
+      - name: Assemble signed release APK
+        run: ./gradlew :app:assembleRelease --stacktrace
+        env:
+          KEYSTORE_PATH: ${{ github.workspace }}/keystore.jks
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.KEY_PASS }}
+
+      - name: Upload release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-release
+          path: app/build/outputs/apk/release/*.apk

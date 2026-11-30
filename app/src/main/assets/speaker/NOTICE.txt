@@ -1,0 +1,2 @@
+Speaker model: WeSpeaker CAM++ (VoxCeleb), https://github.com/wenet-e2e/wespeaker (code Apache-2.0; pretrained weights CC BY 4.0).
+Runtime: ONNX Runtime 1.23.2 (MIT), https://github.com/microsoft/onnxruntime

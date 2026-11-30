@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12+ data extraction rules.
+  The encrypted preferences file (jarvis_secure_prefs.xml) holds the user's
+  Gemini API key — it must NEVER be included in any backup.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="jarvis_secure_prefs.xml" />
+        <exclude domain="file" path="speaker-enroll-v2.bin" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="jarvis_secure_prefs.xml" />
+        <exclude domain="file" path="speaker-enroll-v2.bin" />
+    </device-transfer>
+</data-extraction-rules>

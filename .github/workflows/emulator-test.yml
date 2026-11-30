@@ -1,0 +1,116 @@
+# Emulator test — Jarvis 5.0 (Android 10, 12, 14, 15, 16)
+#
+# يبني الـ APK الـ debug (الحزمة `com.jarvisvoice.app.debug` — نفس
+# التطبيق بلا توقيع، وتُثبَّت جنب النسخة القديمة 4.21.7 من غير تعارض)
+# ويثبّتها على إيميوليتورات أندرويد 10–16، ثم يشغّل اختبار دخان (smoke)
+# عبر ADB: تثبيت + تشغيل + لقطة شاشة + فحص الـ logcat عن أعطال
+# (FATAL EXCEPTION). الهدف أن التطبيق يقلع ولا يعطّل على كل إصدار
+# أندرويد مدعوم (minSdk 26).
+#
+# ملاحظات:
+# - API 33 متعمَّد إسقاطه من المصفوفة: إيميوليتور 33 فشل في الإقلاع
+#   مرتين متتاليتين في مشروع سرّنا (Timeout waiting for emulator to
+#   boot — مشكلة رنر، مش التطبيق). لو احتجته لاحقاً أضفه للمصفوفة.
+# - لا يوجد job اختبارات instrumented هنا: جارفيس ليس له أي androidTest
+#   — كل الـ 177 اختباراً JUnit خالصة تعمل على JVM وتُشغَّل في build.yml.
+# - التشغيل يدوي فقط (Actions > Emulator test > Run workflow) لأن 5
+#   إيميوليتورات تستهلك وقت رنر طويلاً.
+
+name: Emulator test (Android 10, 12, 14, 15, 16)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build debug APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # See build.yml: android-actions/setup-android fails on current
+      # runner images, so sdkmanager is called by its full path.
+      - name: Set up Android SDK
+        run: |
+          SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            echo "sdkmanager not found — installing command-line tools"
+            mkdir -p "$SDK_DIR/cmdline-tools"
+            curl -sS -o /tmp/cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-12266719_latest.zip
+            unzip -q -o /tmp/cmdtools.zip -d "$SDK_DIR/cmdline-tools"
+            rm -rf "$SDK_DIR/cmdline-tools/latest"
+            mv "$SDK_DIR/cmdline-tools/cmdline-tools" "$SDK_DIR/cmdline-tools/latest"
+          fi
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "$SDK_DIR/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Generate Gradle wrapper (8.11.1)
+        run: gradle wrapper --gradle-version 8.11.1
+
+      - name: Build debug APK (no secrets needed)
+        run: ./gradlew :app:assembleDebug --stacktrace
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+
+  emulator:
+    name: Smoke test on emulator
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [29, 31, 34, 35, 36] # Android 10, 12, 14, 15, 16 (no 33 — see header)
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download debug APK
+        uses: actions/download-artifact@v4
+        with:
+          name: jarvis-debug-apk
+          path: apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run emulator + smoke test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api-level }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          ram-size: 3072M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: bash scripts/emu-smoke.sh ${{ matrix.api-level }}
+
+      - name: Upload smoke outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-api-${{ matrix.api-level }}
+          path: emu-out-${{ matrix.api-level }}
