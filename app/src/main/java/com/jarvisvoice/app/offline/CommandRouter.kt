@@ -408,7 +408,10 @@ object CommandRouter {
             return null
         }
         if (hasFuzzy(numbered, "كشاف") || hasFuzzy(numbered, "مصباح") ||
-            hasFuzzy(numbered, "فلاش") || hasFuzzy(numbered, "ليد") ||
+            // "فلاش" is matched EXACTLY, not fuzzy: the negation word "بلاش"
+            // ("don't") is edit-distance 1 from "فلاش" and used to fire the
+            // torch branch for sentences like "افتح الواتساب بلاش تتاخر".
+            numbered.contains("فلاش") || hasFuzzy(numbered, "ليد") ||
             hasFuzzy(numbered, "لمبه") || numbered.contains("النور") ||
             numbered.contains("نور التليفون") || numbered.contains("تورش") ||
             numbered.contains("flashlight") || numbered.contains("torch")

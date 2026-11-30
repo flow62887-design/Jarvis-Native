@@ -151,7 +151,10 @@ class JarvisTtsTest {
         val pcm = PcmChunkAssembler.toPcm16(
             floatArrayOf(0.0f, 0.5f, -0.5f, 1.0f, -1.0f, 1.5f, -2.0f)
         )
-        assertEquals(listOf(0, 16383, -16383, 32767, -32767, 32767, -32768), pcm.toList())
+        // NOTE: pcm.toList() is List<Short> — the expected list must be Shorts
+        // too; comparing List<Int> to List<Short> always fails (Integer !=
+        // Short as objects) even when every value matches.
+        assertEquals(listOf<Short>(0, 16383, -16383, 32767, -32767, 32767, -32768), pcm.toList())
     }
 
     // ---- JarvisTtsStateMachine ------------------------------------------

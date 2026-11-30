@@ -158,7 +158,7 @@ object MessageParser {
         val digits = raw.filter { it.isDigit() }
         return when {
             digits.startsWith("00") -> digits.substring(2)
-            digits.startsWith("01") && digits.length == 11 -> "20$digits"
+            digits.startsWith("01") && digits.length == 11 -> "20" + digits.substring(1)
             else -> digits
         }
     }
