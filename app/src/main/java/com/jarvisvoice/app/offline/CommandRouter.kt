@@ -407,7 +407,12 @@ object CommandRouter {
             }
             return null
         }
-        if (hasFuzzy(numbered, "كشاف") || hasFuzzy(numbered, "مصباح") ||
+        if (hasFuzzy(numbered, "كشاف") || hasFuzzy(numbered, "كشف") || hasFuzzy(numbered, "مصباح") ||
+            // "كشف" is matched as its own keyword (fix 2026-12-01,
+            // phone-tested): the STT hears "ولّع الكشاف" as "ولا كشف", and
+            // "كشف" is only 3 letters, so the fuzzy branch's 4-letter guard
+            // never matches it against "كشاف". Token-level exact match only
+            // — "اكشف" (reveal) does NOT fire the torch.
             // "فلاش" is matched EXACTLY, not fuzzy: the negation word "بلاش"
             // ("don't") is edit-distance 1 from "فلاش" and used to fire the
             // torch branch for sentences like "افتح الواتساب بلاش تتاخر".

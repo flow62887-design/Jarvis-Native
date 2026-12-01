@@ -107,11 +107,20 @@ class RouterLimitsTest {
 
     @Test
     fun sttTrailingPeriod_flashlightStillMatches() {
-        // Same bug: "ولا كشف." (STT's hearing of "ولّع الكشاف") failed the
-        // fuzzy "كشاف" match because the token was "كشف." (distance 2).
+        // Same bug family: "ولا كشف." is the STT's hearing of "ولّع الكشاف".
+        // Two things had to hold: norm() must strip the trailing "." (it does
+        // now) AND the router must match "كشف" itself — "كشف" is 3 letters,
+        // so the fuzzy branch's 4-letter guard never matches it against "كشاف".
         val result = CommandRouter.match("ولا كشف.")
         assertNotNull(result)
         assertEquals("torch", result!!.tool)
+    }
+
+    @Test
+    fun sttTrailingPeriod_kashfDoesNotFireOnAkshif() {
+        // "كشف" is token-level exact: "اكشف لي الحقيقة" must NOT turn
+        // the flashlight on.
+        assertNull(CommandRouter.match("اكشف لي الحقيقة"))
     }
 
     @Test
