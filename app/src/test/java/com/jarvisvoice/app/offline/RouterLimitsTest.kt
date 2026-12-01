@@ -94,4 +94,29 @@ class RouterLimitsTest {
         // "ماما" starts with the letters ما but is NOT a negation.
         assertFalse(CommandRouter.startsWithNegation(CommandRouter.norm("اتصل بماما")))
     }
+
+    @Test
+    fun sttTrailingPeriod_greetingStillMatches() {
+        // Phone-tested 2026-12-01: Moonshine appends "." to transcriptions
+        // ("أهلاً."), and the greeting branch uses full-string matches — the
+        // period made every greeting fall through to "مش فاهم".
+        val result = CommandRouter.match("أهلاً.")
+        assertNotNull(result)
+        assertEquals("reply", result!!.tool)
+    }
+
+    @Test
+    fun sttTrailingPeriod_flashlightStillMatches() {
+        // Same bug: "ولا كشف." (STT's hearing of "ولّع الكشاف") failed the
+        // fuzzy "كشاف" match because the token was "كشف." (distance 2).
+        val result = CommandRouter.match("ولا كشف.")
+        assertNotNull(result)
+        assertEquals("torch", result!!.tool)
+    }
+
+    @Test
+    fun norm_stripsTrailingPeriod() {
+        assertEquals("اهلا", CommandRouter.norm("أهلاً."))
+        assertEquals("ولا كشف", CommandRouter.norm("ولا كشف."))
+    }
 }

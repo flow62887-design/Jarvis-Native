@@ -10,6 +10,13 @@ package com.jarvisvoice.app.device
  * `norm`: strips non-spacing marks and tatweel, turns punctuation into
  * spaces, converts Arabic-Indic digits to ASCII, unifies alef forms to ا,
  * ؤ to و, ئ/ى to ي, ة to ه, collapses whitespace and trims.
+ *
+ * The '.' is in the punctuation set on purpose (fix 2026-12-01,
+ * phone-tested): the offline STT appends a trailing full stop to
+ * transcriptions ("أهلاً."), and without it the exact-match branches
+ * (greetings use full-string `matches()`) AND the fuzzy token matches
+ * ("كشف." is edit-distance 2 from "كشاف", so the torch branch missed)
+ * both failed — every utterance fell through to "مش فاهم".
  */
 internal object ArabicText {
 
@@ -18,7 +25,7 @@ internal object ArabicText {
         val sb = StringBuilder()
         for (c in str.lowercase()) {
             if (Character.getType(c) != Character.NON_SPACING_MARK.toInt() && c != '\u0640') {
-                if ("!؟?،,؛".indexOf(c) >= 0) {
+                if ("!؟?،,؛.".indexOf(c) >= 0) {
                     sb.append(' ')
                 } else if (c < '\u0660' || c > '\u0669') {
                     when (c) {
